@@ -249,3 +249,30 @@ body::after {
 .dark body::after {
   opacity: 0.045;
 }
+
+/* The meeting record prints as a document: no app chrome, no grain, no clipped entries. */
+@media print {
+  @page {
+    margin: 14mm;
+  }
+  body::after {
+    display: none !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: white !important;
+    color: black !important;
+  }
+  .record-sheet {
+    margin: 0 !important;
+    max-width: none !important;
+    border: 0 !important;
+    background: white !important;
+  }
+  .record-entry,
+  .record-block {
+    break-inside: avoid;
+  }
+}

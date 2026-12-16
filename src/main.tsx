@@ -14,6 +14,12 @@ const Landing = lazy(() => import("./pages/Landing.tsx"));
 const AuthPage = lazy(() => import("./pages/Auth.tsx"));
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
 const Room = lazy(() => import("./pages/Room.tsx"));
+const RecordPage = lazy(() => import("./pages/Record.tsx"));
+const PublicRecordPage = lazy(() =>
+  import("./pages/Record.tsx").then((module) => ({
+    default: module.PublicRecordPage,
+  })),
+);
 const NotFound = lazy(() => import("./pages/NotFound.tsx"));
 
 // Simple loading fallback for route transitions
@@ -147,6 +153,18 @@ createRoot(document.getElementById("root")!).render(
                   </RequireAuth>
                 }
               />
+              <Route
+                path="/room/:roomId/record"
+                element={
+                  <RequireAuth
+                    title="Sign in to read the record"
+                    description="A meeting record is readable by the seats of that room and nobody else."
+                  >
+                    <RecordPage />
+                  </RequireAuth>
+                }
+              />
+              <Route path="/r/:token" element={<PublicRecordPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

@@ -34,11 +34,15 @@ import { DIMENSIONS, bandFor } from "@/convex/runscore";
 import { allows, normaliseStage, type Stage, trackMeta } from "@/convex/protocol";
 import { HostCard } from "@/components/host";
 import { Reactions } from "@/components/reactions";
+import { RoomSettingsDialog, OutcomeDialog } from "@/components/room-settings";
+import { modeMeta } from "@/convex/modes";
+import { outcomeMeta } from "@/convex/outcomes";
 import { motion } from "framer-motion";
 import {
   Archive,
   ArrowLeft,
   CornerDownRight,
+  FileText,
   GitMerge,
   Link2,
   Loader2,
@@ -46,6 +50,7 @@ import {
   MessagesSquare,
   Plus,
   Scale,
+  Settings,
   UserRoundCheck,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -99,6 +104,14 @@ export default function Room() {
     title: string;
   } | null>(null);
   const [stagePending, setStagePending] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [outcomeOpen, setOutcomeOpen] = useState(false);
+  const [outcomeTarget, setOutcomeTarget] = useState<{
+    _id: Id<"ideas">;
+    title: string;
+    outcome?: string | null;
+    outcomeNote?: string | null;
+  } | null>(null);
 
   if (data === undefined) {
     return (
@@ -137,6 +150,9 @@ export default function Room() {
   const canBuildOn = normaliseStage(room.stage) === "assessment";
   const canScore = allows(room.stage, "score");
   const canAssign = allows(room.stage, "assign");
+  const isHost = room.isHost === true;
+  const isReader = room.isReader === true;
+  const mode = modeMeta(room.mode);
 
   const changeStage = async (next: Stage) => {
     setStagePending(true);
@@ -191,6 +207,12 @@ export default function Room() {
               <div className="flex flex-wrap items-center gap-3">
                 <Seal>Sealed room</Seal>
                 <StageChip stage={room.stage} />
+                <span className="label-sm border border-border px-1.5 py-0.5 text-muted-foreground">
+                  {mode.label}
+                </span>
+                <span className="label-sm text-muted-foreground">
+                  You are {room.myRole}
+                </span>
                 <Meta>
                   {sealed ? (
                     <>
@@ -223,7 +245,19 @@ export default function Room() {
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
-              {canContribute ? (
+              <Button asChild variant="outline">
+                <Link to={`/room/${room._id}/record`}>
+                  <FileText className="size-3.5" />
+                  The record
+                </Link>
+              </Button>
+              {isHost && (
+                <Button variant="outline" onClick={() => setSettingsOpen(true)}>
+                  <Settings className="size-3.5" />
+                  Room
+                </Button>
+              )}
+              {canContribute && !isReader ? (
                 <Button onClick={() => openAdd(null)}>
                   <Plus className="size-3.5" />
                   Put something down
@@ -616,6 +650,13 @@ export default function Room() {
                         </span>
 
                         <div className="flex flex-wrap items-center justify-end gap-2">
+                          {idea.outcome && outcomeMeta(idea.outcome) && (
+                            <span className="label-sm border border-foreground bg-foreground px-1.5 py-0.5 text-background">
+                              {outcomeMeta(idea.outcome)?.label}
+                              {idea.outcomeNote ? ` · ${idea.outcomeNote}` : ""}
+                            </span>
+                          )}
+
                           {idea.steward && (
                             <span className="label-sm mr-1 inline-flex items-center gap-1.5 text-foreground">
                               <UserRoundCheck className="size-3" />
@@ -631,6 +672,7 @@ export default function Room() {
                             size="sm"
                             variant="ghost"
                             className="px-2"
+                            disabled={isReader}
                             onClick={() => {
                               setKeepTarget({
                                 _id: idea._id,
@@ -647,6 +689,7 @@ export default function Room() {
                             size="sm"
                             variant="ghost"
                             className="px-2"
+                            disabled={isReader}
                             onClick={() => {
                               setSourcesIdea({
                                 _id: idea._id,
@@ -666,6 +709,7 @@ export default function Room() {
                             size="sm"
                             variant="ghost"
                             className="px-2"
+                            disabled={isReader}
                             onClick={() => {
                               setBoardIdea({
                                 _id: idea._id,
@@ -681,7 +725,7 @@ export default function Room() {
                               : ""}
                           </Button>
 
-                          {canBuildOn && (
+                          {canBuildOn && !isReader && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -699,7 +743,7 @@ export default function Room() {
                             </Button>
                           )}
 
-                          {canBuildOn && (
+                          {canBuildOn && !isReader && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -711,7 +755,7 @@ export default function Room() {
                             </Button>
                           )}
 
-                          {canScore && (
+                          {canScore && !isReader && (
                             <Button
                               size="sm"
                               variant={idea.score === null ? "default" : "outline"}
@@ -724,7 +768,26 @@ export default function Room() {
                             </Button>
                           )}
 
-                          {canAssign && (
+                          {canAssign && !isReader && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="px-2"
+                              onClick={() => {
+                                setOutcomeTarget({
+                                  _id: idea._id,
+                                  title: idea.title,
+                                  outcome: idea.outcome,
+                                  outcomeNote: idea.outcomeNote,
+                                });
+                                setOutcomeOpen(true);
+                              }}
+                            >
+                              Outcome{idea.outcome ? " · " + outcomeMeta(idea.outcome)?.label : ""}
+                            </Button>
+                          )}
+
+                          {canAssign && !isReader && (
                             <Button
                               size="sm"
                               variant="outline"
@@ -857,6 +920,23 @@ export default function Room() {
           if (!open) setKeepTarget(null);
         }}
         idea={keepTarget}
+      />
+      <RoomSettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
+        roomId={room._id}
+        mode={room.mode}
+        policy={room.policy}
+        allowGuests={room.allowGuests}
+        shareToken={room.shareToken}
+      />
+      <OutcomeDialog
+        open={outcomeOpen}
+        onOpenChange={(open) => {
+          setOutcomeOpen(open);
+          if (!open) setOutcomeTarget(null);
+        }}
+        idea={outcomeTarget}
       />
     </AppShell>
   );

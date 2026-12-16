@@ -1,9 +1,9 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { isRevealed } from "./protocol";
+import { loadSeat, requireHost } from "./access";
 
 const kindValidator = v.union(v.literal("human"), v.literal("agent"));
 const sideValidator = v.union(
@@ -13,16 +13,14 @@ const sideValidator = v.union(
 );
 
 async function loadRoom(ctx: MutationCtx, roomId: Id<"rooms">) {
-  const userId = await getAuthUserId(ctx);
-  if (userId === null) throw new Error("Sign in to open the arena.");
+  const caller = await loadSeat(ctx, roomId);
+  if (caller.isReader) throw new Error("Readers can't use the arena.");
   const room = await ctx.db.get(roomId);
-  if (!room || room.ownerId !== userId) throw new Error("Room not found.");
+  if (!room) throw new Error("Room not found.");
   if (!isRevealed(room)) {
     throw new Error("The pool is sealed. Nothing can be compared yet.");
   }
-  const user = await ctx.db.get(userId);
-  const seat = (user?.name ?? user?.email ?? "A seat").trim().slice(0, 60);
-  return { room, userId, seat };
+  return { room, userId: caller.userId, seat: caller.name };
 }
 
 /**
@@ -128,7 +126,8 @@ export const call = mutation({
   handler: async (ctx, args) => {
     const bout = await ctx.db.get(args.boutId);
     if (!bout) throw new Error("Bout not found.");
-    const { seat } = await loadRoom(ctx, bout.roomId);
+    const seat = await loadSeat(ctx, bout.roomId);
+    requireHost(seat);
 
     if (bout.status === "called") throw new Error("This bout is already called.");
 
@@ -141,7 +140,7 @@ export const call = mutation({
       status: "called",
       winnerId: args.winner === "a" ? bout.aId : bout.bId,
       rationale,
-      calledBy: seat,
+      calledBy: seat.name,
     });
 
     return args.winner;

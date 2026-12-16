@@ -7,11 +7,12 @@ unannounced ideas. Put a half-formed thing on the table, hear everyone before
 anyone grades it, and decide what deserves to be carried — with a human
 authorizing every step.
 
-> **Status: v0.1 — single-owner prototype.**
-> No model is wired. No public sharing or publication gate yet. The UI has been
-> typechecked and the backend pushed, but it has not been visually verified in the
-> authoring workspace. Read [Privacy & safety](#privacy--safety-current-limits)
-> before exposing it to anyone.
+> **Status: v0.2 — multi-seat prototype.**
+> Rooms have seats and roles, room modes, an outcome loop, a printable meeting
+> record, and host-approved public record links. No model is wired. The UI is
+> typechecked and the preview serves, but it has not been visually verified in the
+> authoring workspace, and multi-user flows are untested. Read
+> [Privacy & safety](#privacy--safety-current-limits) before exposing it to anyone.
 
 ---
 
@@ -76,6 +77,18 @@ counted beside the score and never added to it.
   restorable, never deleted.
 - **Company, not consensus** — one nod and one pushback per seat, at equal weight and
   identical styling, never affecting the score or the order.
+- **Seats and roles** — the host adds human seats by email and agent seats by
+  name. A chair can also run the room and call bouts. A reader can see everything
+  and change nothing. Removed seats stay on the roster with the date they left.
+- **Room modes** — Blue sky, Red team, Should, Post-mortem. The protocol stays the
+  same; the prompt and the standard of a good contribution change.
+- **Outcome loop** — after authorization, record delivered / failed / abandoned /
+  retired with a note. The runscore does not change; the record gets a past.
+- **The record** — every room has a one-page meeting record: the decision, where the
+  room disagreed, the table with every pass and reading, the arena, kept ideas, and
+  declared sources. Print it or save it as PDF.
+- **Public record link** — the host can publish the record read-only at a random
+  link and revoke it at any time. It opens only after the pool is revealed.
 
 ---
 
@@ -110,8 +123,9 @@ counted beside the score and never added to it.
 
 | Table | Purpose |
 | --- | --- |
-| `rooms` | A sealed room: owner, title, premise, stage, permanent `revealed` flag |
-| `ideas` | Contributions: title, thesis, author, track, lineage (`parentId`, `bredFrom`), bootstrap, disposition, steward, brief, bar |
+| `rooms` | A sealed room: owner, title, premise, stage, permanent `revealed` flag, mode, access policy, guest flag, optional share token |
+| `memberships` | Named seats: human by email or agent by name, role owner/chair/seat/reader, removed date |
+| `ideas` | Contributions: title, thesis, author, track, lineage (`parentId`, `bredFrom`), bootstrap, disposition, steward, brief, bar, outcome |
 | `assessments` | One scoring pass per seat: four dimensions, note, asymmetric flag |
 | `nods` | One nod or pushback per seat per idea |
 | `sources` | Declared links/files, room- or idea-scoped, with prior/context label |
@@ -129,9 +143,9 @@ counted beside the score and never added to it.
 
 ```
 src/
-  convex/           schema, queries, mutations, protocol, runscore, seed data
+  convex/           schema, queries, mutations, access, protocol, runscore, seed data
   components/       room instruments, dialogs, app shell, UI primitives
-  pages/            Landing, Auth, Dashboard, Room, NotFound
+  pages/            Landing, Auth, Dashboard, Room, Record, NotFound
   hooks/            auth hook
   main.tsx          router and providers
   index.css         theme tokens and print/room styles
@@ -194,14 +208,20 @@ what is in `src/convex/auth/`; do not modify `emailOtp.ts`, `auth.config.ts`, or
 
 This is a prototype, and the privacy language must match the implementation.
 
-- **Single-owner.** Every room is readable and writable only by the account that
-  created it. There are no invites, guest seats, reader roles, or shareable links yet.
-  The "open as open source, private as closed doors" promise is **not implemented**.
+- **Seats, not single-owner.** The host adds seats by email (humans) or by name
+  (agents). Roles: owner, chair, seat, reader. Every query and mutation checks the
+  caller's role through `src/convex/access.ts`. A room with no seats is owner-only.
+  Guest seats (anonymous sign-ins) are off by default and only possible in an open
+  room. There are still no expiring invite links.
 - **Access-controlled, not end-to-end encrypted.** A Convex-hosted room is readable by
   the deployment operator. Do not describe it as E2E.
-- **No publication gate.** There is no public gallery, no moderation queue, no
-  reporting flow, and no contributor consent flow. Do not expose rooms publicly until
-  those exist.
+- **Public record link, not a publication gate.** A host can publish a read-only
+  copy of the record at a random link. Anyone with the link can read the revealed
+  record: seat names, scores, readings, ballots, bestiary entries, and outcomes. No
+  email addresses are included. The link can be revoked at any time and does not
+  open while the pool is sealed. There is no public gallery, no moderation queue, no
+  reporting flow, and no contributor consent checklist. Do not publish rooms with
+  sensitive content. There are no expiring invite links.
 - **No model.** Syntax AI is copy and a role. No provider key is configured and no
   inference is run. Board readings and asymmetry calls are entered by seats.
 - **Uploads** go to Convex storage. There is no virus scanning and no file-type
@@ -218,48 +238,33 @@ This is a prototype, and the privacy language must match the implementation.
 Passed in the authoring workspace:
 
 ```bash
-bun convex dev --once     # schema + functions pushed
+bunx convex dev --once    # schema + functions pushed (including rooms.by_share)
 bun tsc -b --noEmit       # exit 0
+freebuff-preview restart  # ready; HTTP 200 on /, /room/:roomId/record, /r/:token
 ```
 
-Also checked directly: the protocol capability matrix (sealed → nothing visible;
-open → contribute only; assessment → score/build-on/breed/deliberate; authorized →
-score/assign) and the runscore weights/bands.
-
-**Not verified:** browser interaction, uploads, mobile layout, dark mode, deletion
-cascades under real data, multi-user permissions (none exist), production build, and
-any model call. There are no screenshots. Treat the UI as compiled, not proven.
+**Not verified:** no browser click-through and no screenshots. The settings dialog,
+outcome dialog, record page, print/PDF layout, and public record page have not been
+viewed. The two-account invitation flow, public link create/copy/revoke, uploads,
+mobile layout, dark mode, deletion cascades under real data, production build, and
+any model call are untested. Treat the UI as compiled and served, not proven.
 
 ---
 
-## Publishing this repository
+## Repository
 
-This authoring workspace blocks `git` and GitHub commands and has **no remote
-configured**, so the agent cannot commit or push from here. Export or download the
-workspace, then run this from your machine:
+Remote: `https://github.com/BleakNarratives/blue-sky-meetings`.
 
 ```bash
-git status                       # confirm .env.local is not staged
-git add .
-git commit -m "Blue Sky Meeting v0.1: sealed ideation room with the Future Runscore"
-git branch -M main
-git remote add origin git@github.com:<your-account>/blue-sky-meeting.git
-git push -u origin main
+git status
+git add <files>
+git commit -m "…"
+git push
 ```
 
-Or, with the GitHub CLI:
-
-```bash
-gh repo create blue-sky-meeting --public --source=. --remote=origin --push
-```
-
-Choose public or private deliberately. If public, remove the seeded example's
-personal-sounding names if you do not want them in a demo, and confirm no deployment
-identifiers or keys are in the tree. `.gitignore` already excludes `.env.local`,
+The Freebuff Changes panel can also save, commit, and push. Never commit local
+environment files or deployment keys. `.gitignore` excludes them along with
 `node_modules`, `dist`, and `src/convex/_generated`.
-
-If the host offers a version-control integration, use it instead; this workspace's
-`.git` has no remote and the terminal refuses git operations.
 
 ---
 

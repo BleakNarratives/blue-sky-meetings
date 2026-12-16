@@ -1,9 +1,9 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
-import { MIGHT_STANCES, OUGHT_STANCES, isRevealed } from "./protocol";
+import { MIGHT_STANCES, OUGHT_STANCES, isRevealed, normaliseStage } from "./protocol";
+import { loadSeat } from "./access";
 
 const kindValidator = v.union(v.literal("human"), v.literal("agent"));
 const mightValidator = v.union(
@@ -19,16 +19,14 @@ const oughtValidator = v.union(
 const reviewValidator = v.union(v.literal(0), v.literal(90), v.literal(365));
 
 async function loadRoom(ctx: MutationCtx, roomId: Id<"rooms">) {
-  const userId = await getAuthUserId(ctx);
-  if (userId === null) throw new Error("Sign in to take a position.");
+  const caller = await loadSeat(ctx, roomId);
+  if (caller.isReader) throw new Error("Readers can't record positions.");
   const room = await ctx.db.get(roomId);
-  if (!room || room.ownerId !== userId) throw new Error("Room not found.");
+  if (!room) throw new Error("Room not found.");
   if (!isRevealed(room)) {
     throw new Error("The pool is sealed. Positions open after the reveal.");
   }
-  const user = await ctx.db.get(userId);
-  const seat = (user?.name ?? user?.email ?? "A seat").trim().slice(0, 60);
-  return { room, userId, seat };
+  return { room, userId: caller.userId, seat: caller.name };
 }
 
 /**
@@ -136,5 +134,41 @@ export const restore = mutation({
     });
 
     return ideaId;
+  },
+});
+
+/**
+ * The outcome loop. After work is authorized and carried, record what
+ * actually happened. A reading does not change the score: it gives the
+ * room's forecasts a past to be judged against.
+ */
+export const outcome = mutation({
+  args: {
+    ideaId: v.id("ideas"),
+    outcome: v.union(
+      v.literal("delivered"),
+      v.literal("failed"),
+      v.literal("abandoned"),
+      v.literal("retired"),
+    ),
+    note: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const idea = await ctx.db.get(args.ideaId);
+    if (!idea) throw new Error("Idea not found.");
+    const { room, seat } = await loadRoom(ctx, idea.roomId);
+
+    if (normaliseStage(room.stage) !== "authorized") {
+      throw new Error("Outcomes are recorded after authorization.");
+    }
+
+    await ctx.db.patch(args.ideaId, {
+      outcome: args.outcome,
+      outcomeNote: args.note?.trim().slice(0, 400) || undefined,
+      outcomeBy: seat,
+      outcomeAt: Date.now(),
+    });
+
+    return args.ideaId;
   },
 });

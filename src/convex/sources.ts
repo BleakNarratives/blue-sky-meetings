@@ -4,18 +4,17 @@ import type { MutationCtx } from "./_generated/server";
 import { mutation } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { isRevealed } from "./protocol";
+import { loadSeat } from "./access";
 
 const declaredValidator = v.union(v.literal("prior"), v.literal("context"));
 
 /** Resolve the signed-in seat and confirm the room belongs to them. */
 async function loadRoom(ctx: MutationCtx, roomId: Id<"rooms">) {
-  const userId = await getAuthUserId(ctx);
-  if (userId === null) throw new Error("Sign in to declare a source.");
+  const caller = await loadSeat(ctx, roomId);
+  if (caller.isReader) throw new Error("Readers can't declare sources.");
   const room = await ctx.db.get(roomId);
-  if (!room || room.ownerId !== userId) throw new Error("Room not found.");
-  const user = await ctx.db.get(userId);
-  const seat = (user?.name ?? user?.email ?? "A seat").trim().slice(0, 60);
-  return { room, userId, seat };
+  if (!room) throw new Error("Room not found.");
+  return { room, userId: caller.userId, seat: caller.name };
 }
 
 /**

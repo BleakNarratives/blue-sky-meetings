@@ -113,7 +113,7 @@ These are opinions, not features. They are recorded so they can be argued with.
 | Sources are declared, not smuggled | The old "inbound closed" rule became a lie once links and files existed. | Requires attribution, labels, and file storage. |
 | Files live in Convex storage | No extra provider, key, or bucket to manage. | Convex storage limits and no virus scanning. |
 | No model wired | No provider key, no budget, no audit log; readings are written by seats. | Syntax is a named host role, not an intelligence. |
-| Single-owner until permissions are real | Rooms are sealed, not shared. | The open/private promise is not yet usable. |
+| Single-owner until permissions are real | Rooms are sealed, not shared. | The open/private promise is not yet usable. **Superseded 2026-12-16** by memberships and central access checks. |
 
 ---
 
@@ -168,6 +168,52 @@ What was actually run, and what was not.
 - The agent can read public GitHub repositories over HTTP. It cannot read the
   operator's device, private repositories, or files outside this project.
 - The operator publishes the repository. See README → Publishing.
+
+---
+
+## Update — 2026-12-16 (v0.2)
+
+**Brief:** take this beyond a chat wrapper and produce an output that is hard to
+argue with; then wrap it, document it, and push it to GitHub.
+
+**Shipped**
+
+- **Memberships and roles:** `memberships` table; human seats match by sign-in
+  email, agent seats are named rows; roles owner (host), chair, seat, reader;
+  removed seats keep their date. Central checks in `src/convex/access.ts`.
+- **Room modes:** Blue sky, Red team, Should, Post-mortem (`src/convex/modes.ts`).
+- **Outcome loop:** delivered / failed / abandoned / retired plus a note, in the
+  authorized stage (`src/convex/outcomes.ts`, `deliberate.outcome`).
+- **Room settings dialog:** mode, roster, invite, remove seat, access policy,
+  guest toggle (`src/components/room-settings.tsx`).
+- **The Record page:** one-page meeting record with decision, disagreement strip,
+  table, board, arena, kept ideas, and declared sources, plus a print/PDF layout
+  (`src/pages/Record.tsx`, `src/index.css`).
+- **Public record link:** `rooms.shareToken`, `rooms.by_share` index,
+  `rooms.sharedRecord` (revealed rooms only), host-only `rooms.setShare`; public
+  route `/r/:token` renders the same record read-only.
+- **Docs:** README and ROADMAP updated to match the code; status raised to v0.2.
+
+**Not built:** expiring invite links, contributor consent checklist, moderation
+queue, Red Chair review, room export, withdrawal, calibration view, model-backed
+readings, automated role tests.
+
+**Superseded decisions**
+
+- "Single-owner until permissions are real" — replaced by memberships and the
+  shared access helper.
+- "No public sharing" — replaced by host-approved read-only record links, which
+  are not a publication gate.
+- The environment note below is historical: the repository now has a GitHub remote
+  and the workspace can commit and push.
+
+**Verification ledger (2026-12-16)**
+
+- Run and passed: `bunx convex dev --once`; `bun tsc -b --noEmit` (exit 0);
+  `freebuff-preview restart` (ready, HTTP 200 on `/`, `/room/:roomId/record`,
+  `/r/:token`).
+- Not run: browser click-through or screenshots, multi-user test, public link
+  create/copy/revoke test, print output check, production build, model call.
 
 ---
 

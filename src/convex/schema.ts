@@ -16,6 +16,56 @@ export const roleValidator = v.union(
 );
 export type Role = Infer<typeof roleValidator>;
 
+// Bump when the stored shape changes. It is recorded on write and never
+// enforced on read, so old rooms keep working.
+export const SCHEMA_VERSION = 2;
+
+// A room is a room now, not a monologue. The policy is written down and
+// enforced: who may enter, who may read, who may act.
+export const roomPolicyValidator = v.union(
+  v.literal("owner-only"),
+  v.literal("invited"),
+  v.literal("open"),
+);
+
+/** A mode changes the prompt and the standard of a good contribution. */
+export const roomModeValidator = v.union(
+  v.literal("blue-sky"),
+  v.literal("red-team"),
+  v.literal("should"),
+  v.literal("post-mortem"),
+);
+
+/** What happened after an idea was authorized and carried. */
+export const outcomeValidator = v.union(
+  v.literal("delivered"),
+  v.literal("failed"),
+  v.literal("abandoned"),
+  v.literal("retired"),
+);
+
+/** What a seat may do in a room. Authority is per room, never global. */
+export const seatRoleValidator = v.union(
+  v.literal("owner"),
+  v.literal("chair"),
+  v.literal("seat"),
+  v.literal("reader"),
+);
+export type SeatRole = Infer<typeof seatRoleValidator>;
+
+/** Reads like a meeting, not a permissions UI. */
+export const ROLE_LABELS = {
+  owner: "host",
+  chair: "chair",
+  seat: "seat",
+  reader: "reader",
+} as const satisfies Record<SeatRole, string>;
+
+/** Human-readable label for a seat role, falling back to the role itself. */
+export function roleLabel(role: string): string {
+  return (ROLE_LABELS as Record<string, string>)[role] ?? role;
+}
+
 // Who is at the table. Humans and agents sit as peers, so the record keeps
 // the distinction without ranking it.
 export const contributorKindValidator = v.union(
@@ -67,7 +117,43 @@ const schema = defineSchema(
       // true once the sealed pool has been shown to the room. Reopening the
       // floor does not re-blind contributions everyone has already seen.
       revealed: v.optional(v.boolean()),
-    }).index("by_owner", ["ownerId"]),
+      // recorded on write; older rooms simply read as the defaults
+      schemaVersion: v.optional(v.number()),
+      // Guest (anonymous) seats. Off by default: a room holds unannounced
+      // work, and a stranger with a link should not have it.
+      allowGuests: v.optional(v.boolean()),
+      // The frame of the room. The protocol is identical; the standard of a
+      // good contribution changes.
+      mode: v.optional(roomModeValidator),
+      // Sealed to the owner until a seat is added. "invited" is the ladder
+      // step that ships: named seats, readers included.
+      policy: v.optional(roomPolicyValidator),
+      // Empty or absent means private. A host sets a random token to publish
+      // a read-only copy of the record; revoking clears it.
+      shareToken: v.optional(v.string()),
+    })
+      .index("by_owner", ["ownerId"])
+      .index("by_share", ["shareToken"]),
+
+    // People who belong in a room. A room with no rows is owner-only. The
+    // owner row exists so the host can be inspected and revoked from.
+    memberships: defineTable({
+      roomId: v.id("rooms"),
+      // A human seat matches the signed-in account by email. An agent seat is
+      // a name with no login of its own. An invite has no userId until it is
+      // claimed.
+      userId: v.optional(v.id("users")),
+      email: v.optional(v.string()),
+      role: seatRoleValidator,
+      name: v.string(),
+      kind: contributorKindValidator,
+      invitedBy: v.optional(v.string()),
+      createdAt: v.number(),
+      removedAt: v.optional(v.number()),
+    })
+      .index("by_room", ["roomId"])
+      .index("by_user", ["userId"])
+      .index("by_email", ["email"]),
 
     // An unannounced proposal, put on the table by a human or an agent.
     ideas: defineTable({
@@ -106,6 +192,15 @@ const schema = defineSchema(
       dispositionBy: v.optional(v.string()),
       dispositionAt: v.optional(v.number()),
       reviewAt: v.optional(v.number()),
+      // The outcome loop: recorded after the work is carried. A reading does
+      // not change the score. Retiring is a disposition, not a redaction.
+      outcome: v.optional(outcomeValidator),
+      outcomeNote: v.optional(v.string()),
+      outcomeBy: v.optional(v.string()),
+      outcomeAt: v.optional(v.number()),
+      // Deliberate room-membership bookkeeping for an idea's steward.
+      // Kept on the idea so the record survives a seat leaving.
+      stewardId: v.optional(v.id("users")),
     }).index("by_room", ["roomId"]),
 
     // One scoring pass over one idea: four 0–10 dimensions plus rationale.
@@ -188,6 +283,9 @@ const schema = defineSchema(
       body: v.string(),
       contributor: v.string(),
       kind: contributorKindValidator,
+      // The room's frame is recorded on the reading, not only on the room, so
+      // a post-mortem can be told apart from a brainstorm later.
+      mode: v.optional(roomModeValidator),
     })
       .index("by_room", ["roomId"])
       .index("by_idea", ["ideaId"]),

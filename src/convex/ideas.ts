@@ -1,10 +1,11 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { allows, isRevealed, normaliseStage } from "./protocol";
 import { clampScore } from "./runscore";
+import { loadSeat, requireHost, requireScore } from "./access";
+import { contributionRule } from "./modes";
 
 const kindValidator = v.union(v.literal("human"), v.literal("agent"));
 const trackValidator = v.union(
@@ -18,11 +19,8 @@ async function loadRoom(
   ctx: MutationCtx,
   roomId: Id<"rooms">,
 ): Promise<Id<"users">> {
-  const userId = await getAuthUserId(ctx);
-  if (userId === null) throw new Error("Sign in to enter a room.");
-  const room = await ctx.db.get(roomId);
-  if (!room || room.ownerId !== userId) throw new Error("Room not found.");
-  return userId;
+  const seat = await loadSeat(ctx, roomId);
+  return seat.userId;
 }
 
 /** Put something on the table. Only while the floor is open. */
@@ -38,9 +36,13 @@ export const add = mutation({
     bootstrap: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await loadRoom(ctx, args.roomId);
+    const seat = await loadSeat(ctx, args.roomId);
+    if (seat.isReader) throw new Error("Readers can't contribute.");
     const room = await ctx.db.get(args.roomId);
     if (!room) throw new Error("Room not found.");
+    if (contributionRule(room.mode) === "no-new") {
+      throw new Error("This is a post-mortem room. No new entries.");
+    }
 
     const stage = normaliseStage(room.stage);
     const isBuildOn = Boolean(args.parentId);
@@ -167,7 +169,7 @@ export const assess = mutation({
     const idea = await ctx.db.get(args.ideaId);
     if (!idea) throw new Error("Idea not found.");
 
-    await loadRoom(ctx, idea.roomId);
+    const seat = await loadSeat(ctx, idea.roomId);
     const room = await ctx.db.get(idea.roomId);
     if (!room) throw new Error("Room not found.");
 
@@ -176,6 +178,8 @@ export const assess = mutation({
         "The room is still listening. Scoring opens when the floor closes.",
       );
     }
+
+    requireScore(seat);
 
     const contributor = args.contributor.trim().slice(0, 60) || "Unattributed";
     const patch = {
@@ -194,13 +198,13 @@ export const assess = mutation({
       .withIndex("by_idea", (q) => q.eq("ideaId", args.ideaId))
       .collect();
 
-    const seat = existing.find(
+    const mine = existing.find(
       (row) => row.contributor.toLowerCase() === contributor.toLowerCase(),
     );
 
-    if (seat) {
-      await ctx.db.patch(seat._id, patch);
-      return seat._id;
+    if (mine) {
+      await ctx.db.patch(mine._id, patch);
+      return mine._id;
     }
 
     return await ctx.db.insert("assessments", {
@@ -232,7 +236,8 @@ export const assign = mutation({
     const idea = await ctx.db.get(args.ideaId);
     if (!idea) throw new Error("Idea not found.");
 
-    await loadRoom(ctx, idea.roomId);
+    const seat = await loadSeat(ctx, idea.roomId);
+    requireHost(seat);
     const room = await ctx.db.get(idea.roomId);
     if (!room) throw new Error("Room not found.");
 
@@ -269,7 +274,7 @@ export const react = mutation({
     const idea = await ctx.db.get(ideaId);
     if (!idea) throw new Error("Idea not found.");
 
-    const userId = await loadRoom(ctx, idea.roomId);
+    const seat = await loadSeat(ctx, idea.roomId);
     const room = await ctx.db.get(idea.roomId);
     if (!room) throw new Error("Room not found.");
 
@@ -277,8 +282,7 @@ export const react = mutation({
       throw new Error("The pool is sealed. There is nothing to nod at yet.");
     }
 
-    const user = await ctx.db.get(userId);
-    const contributor = (user?.name ?? user?.email ?? "A seat").trim();
+    const contributor = seat.name || "A seat";
 
     const existing = await ctx.db
       .query("nods")

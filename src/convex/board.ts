@@ -1,17 +1,17 @@
-import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import { mutation } from "./_generated/server";
 import type { MutationCtx } from "./_generated/server";
 import type { Id } from "./_generated/dataModel";
 import { CHAIRS, isRevealed } from "./protocol";
+import { loadSeat } from "./access";
 
 const kindValidator = v.union(v.literal("human"), v.literal("agent"));
 
 async function loadRoom(ctx: MutationCtx, roomId: Id<"rooms">) {
-  const userId = await getAuthUserId(ctx);
-  if (userId === null) throw new Error("Sign in to convene the board.");
+  const seat = await loadSeat(ctx, roomId);
+  if (seat.isReader) throw new Error("Readers can't speak on the board.");
   const room = await ctx.db.get(roomId);
-  if (!room || room.ownerId !== userId) throw new Error("Room not found.");
+  if (!room) throw new Error("Room not found.");
   if (!isRevealed(room)) {
     throw new Error("The pool is sealed. The board meets after the reveal.");
   }

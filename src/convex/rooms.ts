@@ -2,7 +2,7 @@ import { getAuthUserId } from "@convex-dev/auth/server";
 import { v } from "convex/values";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { mutation, query } from "./_generated/server";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   aggregateRunscore,
   clampScore,
@@ -10,6 +10,7 @@ import {
   type Dimensions,
 } from "./runscore";
 import { isRevealed, normaliseStage } from "./protocol";
+import { loadSeat, requireHost, type Seat } from "./access";
 
 async function requireUserId(ctx: QueryCtx | MutationCtx): Promise<Id<"users">> {
   const userId = await getAuthUserId(ctx);
@@ -42,11 +43,31 @@ export const list = query({
     const userId = await getAuthUserId(ctx);
     if (userId === null) return [];
 
-    const rooms = await ctx.db
+    const owned = await ctx.db
       .query("rooms")
       .withIndex("by_owner", (q) => q.eq("ownerId", userId))
       .order("desc")
       .collect();
+
+    // Rooms the user was invited to, matched by the email they signed in with.
+    const user = await ctx.db.get(userId);
+    const email = (user?.email ?? "").trim().toLowerCase();
+    const invited: typeof owned = [];
+    if (email.length > 0) {
+      const rows = await ctx.db
+        .query("memberships")
+        .withIndex("by_email", (q) => q.eq("email", email))
+        .collect();
+      for (const row of rows) {
+        if (row.removedAt !== undefined) continue;
+        if (owned.some((room) => room._id === row.roomId)) continue;
+        if (invited.some((room) => room._id === row.roomId)) continue;
+        const room = await ctx.db.get(row.roomId);
+        if (room) invited.push(room);
+      }
+    }
+
+    const rooms = [...owned, ...invited];
 
     const summaries = [];
     for (const room of rooms) {
@@ -107,16 +128,24 @@ export const list = query({
   },
 });
 
-/** One room, sealed, with every idea ranked by its current runscore. */
-export const get = query({
-  args: { roomId: v.id("rooms") },
-  handler: async (ctx, { roomId }) => {
-    const userId = await getAuthUserId(ctx);
-    if (userId === null) return null;
+type RoomRecordViewer = {
+  seatName: string;
+  role: string;
+  isHost: boolean;
+  isReader: boolean;
+  shareToken: string | null;
+};
 
-    const room = await ctx.db.get(roomId);
-    if (!room || room.ownerId !== userId) return null;
-
+/**
+ * Assemble a full read of a room. `get` calls this for a seated member;
+ * `sharedRecord` calls it for the public with every viewer field neutralized.
+ */
+async function buildRoomRecord(
+  ctx: QueryCtx,
+  room: Doc<"rooms">,
+  viewer: RoomRecordViewer,
+) {
+    const roomId = room._id;
     const ideas = await ctx.db
       .query("ideas")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
@@ -134,8 +163,7 @@ export const get = query({
       .query("positions")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .collect();
-    const user = await ctx.db.get(userId);
-    const seatName = (user?.name ?? user?.email ?? "").trim().toLowerCase();
+    const seatName = viewer.seatName;
     const sealed = !isRevealed(room);
 
     const sourceRows = [];
@@ -221,6 +249,10 @@ export const get = query({
         dispositionBy: idea.dispositionBy ?? null,
         dispositionAt: idea.dispositionAt ?? null,
         reviewAt: idea.reviewAt ?? null,
+        outcome: idea.outcome ?? null,
+        outcomeNote: idea.outcomeNote ?? null,
+        outcomeBy: idea.outcomeBy ?? null,
+        outcomeAt: idea.outcomeAt ?? null,
         positions: (() => {
           const own = positions.filter((row) => row.ideaId === idea._id);
           return {
@@ -408,6 +440,13 @@ export const get = query({
         stage: normaliseStage(room.stage),
         createdAt: room._creationTime,
         isExample: room.isExample === true,
+        mode: room.mode ?? "blue-sky",
+        policy: room.policy ?? "owner-only",
+        allowGuests: room.allowGuests === true,
+        myRole: viewer.role,
+        isHost: viewer.isHost,
+        isReader: viewer.isReader,
+        shareToken: viewer.isHost ? viewer.shareToken : null,
       },
       sealed,
       poolSize: rows.length,
@@ -425,6 +464,73 @@ export const get = query({
       readings: readingRows,
       bouts: boutRows,
     };
+}
+
+/** One room, sealed, with every idea ranked by its current runscore. */
+export const get = query({
+  args: { roomId: v.id("rooms") },
+  handler: async (ctx, { roomId }) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId === null) return null;
+
+    let seat: Seat;
+    try {
+      seat = await loadSeat(ctx, roomId);
+    } catch {
+      return null;
+    }
+
+    const room = await ctx.db.get(roomId);
+    if (!room) return null;
+
+    const user = await ctx.db.get(userId);
+    const seatName = (user?.name ?? user?.email ?? "").trim().toLowerCase();
+
+    return await buildRoomRecord(ctx, room, {
+      seatName,
+      role: seat.role,
+      isHost: seat.isHost,
+      isReader: seat.isReader,
+      shareToken: room.shareToken ? room.shareToken : null,
+    });
+  },
+});
+
+/**
+ * Public read of a revealed room, by share token only. Same record a seat
+ * sees, with no viewer-specific fields. Revoking the token turns this to null.
+ */
+export const sharedRecord = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    if (token.length < 16) return null;
+    const room = await ctx.db
+      .query("rooms")
+      .withIndex("by_share", (q) => q.eq("shareToken", token))
+      .first();
+    if (!room || !isRevealed(room)) return null;
+
+    return await buildRoomRecord(ctx, room, {
+      seatName: "",
+      role: "reader",
+      isHost: false,
+      isReader: true,
+      shareToken: null,
+    });
+  },
+});
+
+/** Host-only: publish a read-only record under a random token, or revoke it. */
+export const setShare = mutation({
+  args: { roomId: v.id("rooms"), token: v.string() },
+  handler: async (ctx, { roomId, token }) => {
+    const seat = await loadSeat(ctx, roomId);
+    requireHost(seat);
+    if (token !== "" && !/^[a-z0-9]{16,64}$/.test(token)) {
+      throw new Error("That share token is not valid.");
+    }
+    await ctx.db.patch(roomId, { shareToken: token });
+    return token;
   },
 });
 
@@ -462,8 +568,10 @@ export const setStage = mutation({
     ),
   },
   handler: async (ctx, { roomId, stage }) => {
-    const userId = await requireUserId(ctx);
-    const room = await requireRoom(ctx, roomId, userId);
+    const seat = await loadSeat(ctx, roomId);
+    requireHost(seat);
+    const room = await ctx.db.get(roomId);
+    if (!room) throw new Error("Room not found.");
 
     const order = ["open", "assessment", "authorized"] as const;
     const current = normaliseStage(room.stage);
