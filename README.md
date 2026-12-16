@@ -96,6 +96,18 @@ counted beside the score and never added to it.
 
 ---
 
+## Dead Ends (side tool in this repo)
+
+`/dead-ends` is a separate, public tool that does not use rooms. It is a ledger of
+approaches already tried and why they failed, so an agent or a person does not
+propose them again. Reading is open to everyone; adding takes a signed-in person,
+so every entry has a name on it. The page builds a portable `DEADENDS.md` with one
+click, or fetch it directly at `GET /deadends?project=<name>` on the Convex site
+URL (plain Markdown, no account). Save it at the root of a repo and tell your agent
+to read it first.
+
+---
+
 ## Principles
 
 1. **Hear everything before grading anything.** The floor closes before the first pass.
@@ -127,6 +139,7 @@ counted beside the score and never added to it.
 
 | Table | Purpose |
 | --- | --- |
+| `deadEnds` | Public ledger of failed approaches: project, what was tried, why it failed, optional next direction, author |
 | `rooms` | A sealed room: owner, title, premise, stage, permanent `revealed` flag, mode, access policy, guest flag, optional share token |
 | `memberships` | Named seats: human by email or agent by name, role owner/chair/seat/reader, removed date |
 | `ideas` | Contributions: title, thesis, author, track, lineage (`parentId`, `bredFrom`), bootstrap, disposition, steward, brief, bar, outcome |
@@ -149,7 +162,7 @@ counted beside the score and never added to it.
 src/
   convex/           schema, queries, mutations, access, protocol, runscore, seed data
   components/       room instruments, dialogs, app shell, UI primitives
-  pages/            Landing, Auth, Dashboard, Room, Record, NotFound
+  pages/            Landing, Auth, Dashboard, Room, Record, DeadEnds, NotFound
   hooks/            auth hook
   main.tsx          router and providers
   index.css         theme tokens and print/room styles

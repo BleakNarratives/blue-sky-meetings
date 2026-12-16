@@ -106,6 +106,17 @@ const schema = defineSchema(
       role: v.optional(roleValidator), // role of the user. do not remove
     }).index("email", ["email"]), // index for the email. do not remove or modify
 
+    // Dead Ends — a public ledger of approaches already tried and why they
+    // failed, so an agent or a person does not propose them again.
+    deadEnds: defineTable({
+      project: v.string(),
+      tried: v.string(),
+      whyFailed: v.string(),
+      fix: v.optional(v.string()),
+      author: v.string(),
+      authorId: v.id("users"),
+    }).index("by_project", ["project"]),
+
     // A sealed room. Ideas enter, ideas do not leave.
     rooms: defineTable({
       ownerId: v.id("users"),

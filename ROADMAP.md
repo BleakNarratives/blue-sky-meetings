@@ -53,6 +53,15 @@ Items marked **†** were proposed by the agent and are recorded in
 - **Public record link** (`/r/:token`): host-approved, read-only, revealed rooms
   only, revocable at any time. No emails, no editing, no way into the room.
 
+### Side tool — Dead Ends
+
+- A public page at `/dead-ends`: a ledger of approaches already tried and why they
+  failed. Reading is open to all; adding needs a signed-in person.
+- One click builds a portable `DEADENDS.md` to save at the root of a repo, so any
+  agent can be told to read it before it starts. It can also be fetched directly at
+  `GET /deadends?project=<name>` on the Convex site URL as plain Markdown.
+- Separate from rooms, scores, and seats. One person gets value in a minute.
+
 ---
 
 ## Known gaps and next work

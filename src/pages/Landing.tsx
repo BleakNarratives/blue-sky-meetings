@@ -914,6 +914,9 @@ function Footer() {
           <a href="#rules" className="label text-muted-foreground hover:text-foreground">
             Rules
           </a>
+          <Link to="/dead-ends" className="label text-muted-foreground hover:text-foreground">
+            Dead Ends
+          </Link>
           <Link to="/auth" className="label text-muted-foreground hover:text-foreground">
             Sign in
           </Link>

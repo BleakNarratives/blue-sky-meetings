@@ -15,6 +15,7 @@ const AuthPage = lazy(() => import("./pages/Auth.tsx"));
 const Dashboard = lazy(() => import("./pages/Dashboard.tsx"));
 const Room = lazy(() => import("./pages/Room.tsx"));
 const RecordPage = lazy(() => import("./pages/Record.tsx"));
+const DeadEnds = lazy(() => import("./pages/DeadEnds.tsx"));
 const PublicRecordPage = lazy(() =>
   import("./pages/Record.tsx").then((module) => ({
     default: module.PublicRecordPage,
@@ -165,6 +166,7 @@ createRoot(document.getElementById("root")!).render(
                 }
               />
               <Route path="/r/:token" element={<PublicRecordPage />} />
+              <Route path="/dead-ends" element={<DeadEnds />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
