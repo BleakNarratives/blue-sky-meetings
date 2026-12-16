@@ -87,8 +87,9 @@ counted beside the score and never added to it.
 - **The lift** — blue sky in action. Any seat can raise an idea to a bigger form
   without replacing the original. A lift names the bigger version, what it adds, and
   why the idea can carry it. The original stays underneath on the record.
-- **The record** — every room has a one-page meeting record: the decision, where the
-  room disagreed, the table with every pass and reading, the arena, kept ideas, and
+- **The record** — every room has a one-page meeting record. It opens with the
+  lift: what the room raised each idea to. Then the decision, where the room
+  disagreed, the table with every pass and reading, the arena, kept ideas, and
   declared sources. Print it or save it as PDF.
 - **Public record link** — the host can publish the record read-only at a random
   link and revoke it at any time. It opens only after the pool is revealed.

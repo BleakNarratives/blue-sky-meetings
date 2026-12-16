@@ -66,6 +66,73 @@ function SectionTitle({
   );
 }
 
+function TheLift({ data }: { data: RecordData }) {
+  const lifted = data.ideas
+    .filter((idea) => idea.lifts.length > 0)
+    .sort((a, b) => {
+      const lastA = a.lifts[a.lifts.length - 1]?.createdAt ?? 0;
+      const lastB = b.lifts[b.lifts.length - 1]?.createdAt ?? 0;
+      return lastB - lastA;
+    });
+  if (lifted.length === 0) return null;
+
+  return (
+    <section>
+      <SectionTitle index="00" title="The lift" note="What the room raised it to" />
+      <div className="flex flex-col gap-4">
+        {lifted.map((idea) => (
+          <article
+            key={idea._id}
+            className="record-block border border-foreground bg-card"
+          >
+            <div className="border-b border-border bg-secondary/40 px-4 py-3 sm:px-5">
+              <p className="label-sm text-muted-foreground">Started as</p>
+              <p className="mt-0.5 text-[0.95rem] font-medium leading-snug">
+                {idea.title}
+              </p>
+              {idea.thesis && (
+                <p className="mt-1 max-w-[42rem] text-[0.75rem] leading-5 text-muted-foreground">
+                  {idea.thesis}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-col gap-4 px-4 py-4 sm:px-5">
+              {idea.lifts.map((lift, index) => (
+                <div key={lift._id} className="border-l-2 border-highlight pl-4">
+                  <p className="label-sm flex items-center gap-1.5 text-muted-foreground">
+                    <ArrowUpRight className="size-3" />
+                    Lift {String(index + 1).padStart(2, "0")} · {lift.contributor}
+                  </p>
+                  <p className="display mt-1.5 text-xl leading-tight sm:text-2xl">
+                    {lift.lift}
+                  </p>
+                  {(lift.adds || lift.why) && (
+                    <p className="mt-2 text-[0.78rem] leading-6 text-muted-foreground">
+                      {lift.adds && (
+                        <>
+                          <span className="label-sm text-foreground">Adds</span>{" "}
+                          {lift.adds}
+                        </>
+                      )}
+                      {lift.adds && lift.why ? " · " : ""}
+                      {lift.why && (
+                        <>
+                          <span className="label-sm text-foreground">Can carry it</span>{" "}
+                          {lift.why}
+                        </>
+                      )}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function DisagreementStrip({ data }: { data: RecordData }) {
   const asymmetric = data.ideas.reduce((total, idea) => total + idea.asymmetricSeats, 0);
   const contestedOught = data.ideas.filter(
@@ -607,6 +674,7 @@ function RecordBody({ data }: { data: RecordData }) {
       </header>
 
       <div className="flex flex-col gap-6 px-5 py-6 sm:px-8">
+        <TheLift data={data} />
         <Decision data={data} />
         <DisagreementStrip data={data} />
 
@@ -699,10 +767,12 @@ function RecordBody({ data }: { data: RecordData }) {
             Every pass in this record was entered by a named seat. A runscore is the
             mean of every seat&rsquo;s pass, so one loud voice cannot manufacture a
             high number. Asymmetry flags, nods, pushbacks and Might/Ought positions
-            are recorded beside the score and never counted in it. Every call was
-            made by a person. No model voted, authorized, assigned, or called a bout
-            in this room. Syntax AI hosts the meeting: it keeps the record and
-            advises. It does not decide.
+            are recorded beside the score and never counted in it. Blue sky: an idea
+            starts where it was put down. A lift raises it to a bigger form without
+            replacing it, and no lift changes a score. Every call was made by a
+            person. No model voted, authorized, assigned, or called a bout in this
+            room. Syntax AI hosts the meeting: it keeps the record and advises. It
+            does not decide.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
             <span className="label-sm text-muted-foreground">
