@@ -7,9 +7,11 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import {
+  ArrowUpRight,
   Copy,
   ExternalLink,
   Link2,
@@ -568,6 +570,119 @@ export function OutcomeDialog({
             <Button type="submit" disabled={pending}>
               {pending && <Loader2 className="size-3.5 animate-spin" />}
               Record it
+            </Button>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function LiftDialog({
+  open,
+  onOpenChange,
+  idea,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  idea: { _id: Id<"ideas">; title: string } | null;
+}) {
+  const liftIdea = useMutation(api.lifts.add);
+  const [lift, setLift] = useState("");
+  const [adds, setAdds] = useState("");
+  const [why, setWhy] = useState("");
+  const [pending, setPending] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setLift("");
+    setAdds("");
+    setWhy("");
+  }, [open]);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!idea) return;
+    setPending(true);
+    try {
+      await liftIdea({
+        ideaId: idea._id,
+        lift,
+        adds: adds.trim() || undefined,
+        why: why.trim() || undefined,
+      });
+      toast("Idea lifted", {
+        description: "The original stays. The bigger version sits on top.",
+      });
+      onOpenChange(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The lift was not recorded.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  if (!idea) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <p className="label flex items-center gap-1.5 text-muted-foreground">
+            <ArrowUpRight className="size-3.5" />
+            Blue sky
+          </p>
+          <DialogTitle className="display text-3xl leading-tight">{idea.title}</DialogTitle>
+          <DialogDescription>
+            Do not replace it. Raise it. Say what this idea becomes at its
+            biggest, and what the lift adds.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="lift-text" className="label-sm text-muted-foreground">
+              The bigger version
+            </Label>
+            <Textarea
+              id="lift-text"
+              value={lift}
+              onChange={(event) => setLift(event.target.value)}
+              rows={3}
+              maxLength={400}
+              placeholder="When this grows up, it is…"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="lift-adds" className="label-sm text-muted-foreground">
+              What it adds <span className="normal-case">(optional)</span>
+            </Label>
+            <Input
+              id="lift-adds"
+              value={adds}
+              onChange={(event) => setAdds(event.target.value)}
+              maxLength={240}
+              placeholder="The new part that was not in the original."
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="lift-why" className="label-sm text-muted-foreground">
+              Why it can carry it <span className="normal-case">(optional)</span>
+            </Label>
+            <Input
+              id="lift-why"
+              value={why}
+              onChange={(event) => setWhy(event.target.value)}
+              maxLength={240}
+              placeholder="The asset or fact that holds the bigger version up."
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} disabled={pending}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={pending || lift.trim().length < 8}>
+              {pending && <Loader2 className="size-3.5 animate-spin" />}
+              Lift it
             </Button>
           </div>
         </form>

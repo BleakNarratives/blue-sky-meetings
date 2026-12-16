@@ -163,6 +163,10 @@ async function buildRoomRecord(
       .query("positions")
       .withIndex("by_room", (q) => q.eq("roomId", roomId))
       .collect();
+    const lifts = await ctx.db
+      .query("lifts")
+      .withIndex("by_room", (q) => q.eq("roomId", roomId))
+      .collect();
     const seatName = viewer.seatName;
     const sealed = !isRevealed(room);
 
@@ -284,6 +288,18 @@ async function buildRoomRecord(
               }
             : null;
         })(),
+        lifts: lifts
+          .filter((row) => row.ideaId === idea._id)
+          .sort((a, b) => a._creationTime - b._creationTime)
+          .map((row) => ({
+            _id: row._id,
+            contributor: row.contributor,
+            kind: row.kind,
+            lift: row.lift,
+            adds: row.adds ?? null,
+            why: row.why ?? null,
+            createdAt: row._creationTime,
+          })),
         steward: idea.steward ?? null,
         stewardKind: idea.stewardKind ?? null,
         assignmentMode: idea.assignmentMode ?? null,
@@ -1140,6 +1156,20 @@ export const createExample = mutation({
         note: position.note,
         contributor: position.contributor,
         kind: position.kind,
+      });
+    }
+
+    // One lift, so the example shows the room raising an idea, not only scoring it.
+    const reconcileId = created.get("Reconcile on read, not on write");
+    if (reconcileId) {
+      await ctx.db.insert("lifts", {
+        roomId,
+        ideaId: reconcileId,
+        contributor: "lantern",
+        kind: "agent",
+        lift: "Let every device keep its own model and make the junction the product: a small reconciliation layer any tool can call, so four shapes become four adapters instead of four deadlines.",
+        adds: "A shared adapter contract and one query surface.",
+        why: "All four devices already keep local state. The adapters are small.",
       });
     }
 

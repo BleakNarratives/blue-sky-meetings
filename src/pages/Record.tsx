@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { motion } from "framer-motion";
 import {
   ArrowLeft,
+  ArrowUpRight,
   Lock,
   Printer,
   Scale,
@@ -269,6 +270,42 @@ function IdeaEntry({ idea, index }: { idea: Idea; index: number }) {
           )}
         </div>
       </div>
+
+      {idea.lifts.length > 0 && (
+        <div className="record-block border-t border-border bg-highlight/25 px-4 py-3.5 sm:px-5">
+          <p className="label-sm mb-2 flex items-center gap-1.5 text-foreground">
+            <ArrowUpRight className="size-3" />
+            Lifted
+          </p>
+          <div className="flex flex-col gap-2.5">
+            {idea.lifts.map((lift) => (
+              <div key={lift._id} className="border-l-2 border-foreground/50 pl-3">
+                <p className="text-[0.8125rem] leading-6">{lift.lift}</p>
+                {(lift.adds || lift.why) && (
+                  <p className="mt-1 text-[0.72rem] leading-5 text-muted-foreground">
+                    {lift.adds && (
+                      <>
+                        <span className="label-sm text-foreground">Adds</span>{" "}
+                        {lift.adds}
+                      </>
+                    )}
+                    {lift.adds && lift.why ? " · " : ""}
+                    {lift.why && (
+                      <>
+                        <span className="label-sm text-foreground">Can carry it</span>{" "}
+                        {lift.why}
+                      </>
+                    )}
+                  </p>
+                )}
+                <p className="label-sm mt-1 text-muted-foreground">
+                  {lift.contributor} · raised {dateOf(lift.createdAt)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-5 border-t border-border px-4 py-4 sm:grid-cols-[1fr_0.85fr] sm:px-5">
         <div>

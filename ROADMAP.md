@@ -43,6 +43,9 @@ Items marked **†** were proposed by the agent and are recorded in
   same; the standard of a good contribution changes.
 - **Outcome loop:** delivered / failed / abandoned / retired with a note, recorded
   in the authorized stage. It does not change the runscore.
+- **The lift:** any seat can raise an idea to a bigger form without replacing it.
+  A lift names the bigger version, what it adds, and why the idea can carry it. The
+  original stays underneath on the room page and in the record.
 - **The Record page** (`/room/:roomId/record`): the decision, where the room did
   not agree, the table with every pass and reading, the board, the arena, kept
   ideas, and declared sources. Includes a print/PDF layout.

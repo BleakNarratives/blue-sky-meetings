@@ -34,13 +34,14 @@ import { DIMENSIONS, bandFor } from "@/convex/runscore";
 import { allows, normaliseStage, type Stage, trackMeta } from "@/convex/protocol";
 import { HostCard } from "@/components/host";
 import { Reactions } from "@/components/reactions";
-import { RoomSettingsDialog, OutcomeDialog } from "@/components/room-settings";
+import { RoomSettingsDialog, OutcomeDialog, LiftDialog } from "@/components/room-settings";
 import { modeMeta } from "@/convex/modes";
 import { outcomeMeta } from "@/convex/outcomes";
 import { motion } from "framer-motion";
 import {
   Archive,
   ArrowLeft,
+  ArrowUpRight,
   CornerDownRight,
   FileText,
   GitMerge,
@@ -111,6 +112,11 @@ export default function Room() {
     title: string;
     outcome?: string | null;
     outcomeNote?: string | null;
+  } | null>(null);
+  const [liftOpen, setLiftOpen] = useState(false);
+  const [liftTarget, setLiftTarget] = useState<{
+    _id: Id<"ideas">;
+    title: string;
   } | null>(null);
 
   if (data === undefined) {
@@ -570,6 +576,47 @@ export default function Room() {
                         </div>
                       </div>
 
+                      {idea.lifts.length > 0 && (
+                        <div className="border-t border-border bg-highlight/20 px-4 py-3.5 sm:px-5">
+                          <p className="label-sm mb-2 flex items-center gap-1.5 text-foreground">
+                            <ArrowUpRight className="size-3" />
+                            Lifted
+                          </p>
+                          <div className="flex flex-col gap-2.5">
+                            {idea.lifts.map((row) => (
+                              <div
+                                key={row._id}
+                                className="border-l-2 border-foreground/50 pl-3"
+                              >
+                                <p className="text-[0.8125rem] leading-6">{row.lift}</p>
+                                {(row.adds || row.why) && (
+                                  <p className="mt-1 text-[0.72rem] leading-5 text-muted-foreground">
+                                    {row.adds && (
+                                      <>
+                                        <span className="label-sm text-foreground">Adds</span>{" "}
+                                        {row.adds}
+                                      </>
+                                    )}
+                                    {row.adds && row.why ? " · " : ""}
+                                    {row.why && (
+                                      <>
+                                        <span className="label-sm text-foreground">
+                                          Can carry it
+                                        </span>{" "}
+                                        {row.why}
+                                      </>
+                                    )}
+                                  </p>
+                                )}
+                                <p className="label-sm mt-1 text-muted-foreground">
+                                  {row.contributor}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+
                       <div className="border-t border-border px-4 py-4 sm:px-5">
                         {idea.dimensions ? (
                           <div className="flex flex-col gap-2.5">
@@ -740,6 +787,20 @@ export default function Room() {
                             >
                               <GitMerge className="size-3" />
                               Breed
+                            </Button>
+                          )}
+
+                          {canScore && !isReader && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setLiftTarget({ _id: idea._id, title: idea.title });
+                                setLiftOpen(true);
+                              }}
+                            >
+                              <ArrowUpRight className="size-3" />
+                              Lift
                             </Button>
                           )}
 
@@ -937,6 +998,14 @@ export default function Room() {
           if (!open) setOutcomeTarget(null);
         }}
         idea={outcomeTarget}
+      />
+      <LiftDialog
+        open={liftOpen}
+        onOpenChange={(open) => {
+          setLiftOpen(open);
+          if (!open) setLiftTarget(null);
+        }}
+        idea={liftTarget}
       />
     </AppShell>
   );

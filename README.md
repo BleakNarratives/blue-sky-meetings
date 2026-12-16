@@ -84,6 +84,9 @@ counted beside the score and never added to it.
   same; the prompt and the standard of a good contribution change.
 - **Outcome loop** — after authorization, record delivered / failed / abandoned /
   retired with a note. The runscore does not change; the record gets a past.
+- **The lift** — blue sky in action. Any seat can raise an idea to a bigger form
+  without replacing the original. A lift names the bigger version, what it adds, and
+  why the idea can carry it. The original stays underneath on the record.
 - **The record** — every room has a one-page meeting record: the decision, where the
   room disagreed, the table with every pass and reading, the arena, kept ideas, and
   declared sources. Print it or save it as PDF.

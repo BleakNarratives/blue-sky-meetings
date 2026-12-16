@@ -203,6 +203,20 @@ const schema = defineSchema(
       stewardId: v.optional(v.id("users")),
     }).index("by_room", ["roomId"]),
 
+    // A lift raises an idea to a bigger form without replacing it. The
+    // original stays on the table; the lift sits on top with a name and a why.
+    lifts: defineTable({
+      roomId: v.id("rooms"),
+      ideaId: v.id("ideas"),
+      contributor: v.string(),
+      kind: contributorKindValidator,
+      lift: v.string(),
+      adds: v.optional(v.string()),
+      why: v.optional(v.string()),
+    })
+      .index("by_room", ["roomId"])
+      .index("by_idea", ["ideaId"]),
+
     // One scoring pass over one idea: four 0–10 dimensions plus rationale.
     assessments: defineTable({
       roomId: v.id("rooms"),
